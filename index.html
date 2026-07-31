@@ -1,0 +1,530 @@
+<title>스톱워치</title>
+<style>
+  :root {
+    --ink: #f5f0e6;
+    --muted: #c9bcd6;
+    --panel-glass: rgba(16, 30, 30, 0.4);
+    --panel-glass-2: rgba(16, 30, 30, 0.55);
+    --ring: rgba(245, 240, 230, 0.16);
+    --ring-strong: rgba(245, 240, 230, 0.28);
+    --accent: #eab52e;
+    --accent-ink: #241804;
+    --stop: #e0788f;
+    --good: #7fd9a8;
+    --bad: #e0778a;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0e2426;
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding: 32px 16px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  .pond-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+  }
+
+  .sway { transform-box: fill-box; transform-origin: 50% 100%; animation: sway 20s ease-in-out infinite alternate; }
+  .sway.s2 { animation-duration: 26s; animation-delay: -4s; }
+  .sway.s3 { animation-duration: 17s; animation-delay: -9s; }
+  @keyframes sway {
+    0%   { transform: rotate(-2deg) translateY(0); }
+    100% { transform: rotate(2deg) translateY(-3px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sway { animation: none; }
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .dial-wrap {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--panel-glass);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--ring-strong);
+    box-shadow: 0 1px 0 rgba(255,255,255,0.06) inset, 0 24px 50px -24px rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  svg.ticks { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .tick { stroke: var(--ring); stroke-width: 1; }
+  .tick.major { stroke: var(--muted); stroke-width: 1.5; }
+
+  .progress-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .progress-ring circle {
+    fill: none;
+    stroke-width: 3;
+  }
+  .progress-track { stroke: rgba(245,240,230,0.1); }
+  .progress-fill {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.08s linear;
+  }
+
+  .readout {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .time {
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(2.6rem, 11vw, 3.4rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--ink);
+    text-shadow: 0 2px 18px rgba(0,0,0,0.35);
+  }
+  .time .ms {
+    font-size: 0.5em;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .status {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    height: 1em;
+  }
+  .status.running { color: var(--accent); }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+  }
+
+  button {
+    flex: 1;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+    padding: 14px 0;
+    border-radius: 14px;
+    border: 1px solid var(--ring-strong);
+    background: var(--panel-glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--ink);
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+  button:active { transform: scale(0.97); }
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  button.stop {
+    background: rgba(224, 120, 143, 0.16);
+    border-color: var(--stop);
+    color: #ffc3d1;
+  }
+
+  .laps {
+    background: var(--panel-glass-2);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--ring-strong);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .laps-empty {
+    padding: 22px 18px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+  .laps-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .laps-list li {
+    display: grid;
+    grid-template-columns: 2.5em 1fr auto;
+    gap: 12px;
+    align-items: baseline;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--ring);
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.88rem;
+  }
+  .laps-list li:last-child { border-bottom: none; }
+  .laps-list li .n { color: var(--muted); font-size: 0.8rem; }
+  .laps-list li .split { color: var(--muted); font-size: 0.8rem; }
+  .laps-list li .total { color: var(--ink); }
+  .laps-list li.best .total { color: var(--good); }
+  .laps-list li.worst .total { color: var(--bad); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .progress-fill { transition: none; }
+    button { transition: none; }
+  }
+</style>
+
+<svg class="pond-bg" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <radialGradient id="water" cx="38%" cy="28%" r="85%">
+      <stop offset="0%" stop-color="#2c5852"/>
+      <stop offset="45%" stop-color="#193c3f"/>
+      <stop offset="100%" stop-color="#0a1f24"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#5c8f7e" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#5c8f7e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="padGrad" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#5f9767"/>
+      <stop offset="55%" stop-color="#3d6f49"/>
+      <stop offset="100%" stop-color="#254a33"/>
+    </radialGradient>
+    <linearGradient id="petalPurple" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#4a2c73"/>
+      <stop offset="55%" stop-color="#8451ad"/>
+      <stop offset="100%" stop-color="#cf9fe0"/>
+    </linearGradient>
+    <linearGradient id="petalPurpleDeep" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#3a2260"/>
+      <stop offset="60%" stop-color="#6f3f9c"/>
+      <stop offset="100%" stop-color="#b884d1"/>
+    </linearGradient>
+    <radialGradient id="stamenGrad" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#fff3c2"/>
+      <stop offset="100%" stop-color="#eab52e"/>
+    </radialGradient>
+    <filter id="blurSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <filter id="blurMed" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="blurLarge" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="640" fill="url(#water)"/>
+  <ellipse cx="380" cy="140" rx="360" ry="220" fill="url(#glow)" filter="url(#blurLarge)"/>
+  <ellipse cx="760" cy="460" rx="260" ry="160" fill="#274a3f" opacity="0.5" filter="url(#blurLarge)"/>
+
+  <g opacity="0.55" filter="url(#blurMed)">
+    <ellipse cx="150" cy="120" rx="220" ry="70" fill="#7fae9c" opacity="0.35"/>
+    <ellipse cx="640" cy="80" rx="180" ry="50" fill="#7fae9c" opacity="0.25"/>
+  </g>
+
+  <!-- lily pads -->
+  <g opacity="0.9">
+    <ellipse cx="150" cy="520" rx="120" ry="46" fill="url(#padGrad)" transform="rotate(-8 150 520)"/>
+    <path d="M150 520 L120 480" stroke="#1f3d2a" stroke-width="2" opacity="0.5" fill="none"/>
+  </g>
+  <g opacity="0.85" filter="url(#blurSoft)">
+    <ellipse cx="830" cy="180" rx="90" ry="34" fill="url(#padGrad)" transform="rotate(12 830 180)"/>
+  </g>
+  <g opacity="0.95">
+    <ellipse cx="700" cy="560" rx="150" ry="54" fill="url(#padGrad)" transform="rotate(6 700 560)"/>
+    <path d="M700 560 L740 520" stroke="#1f3d2a" stroke-width="2" opacity="0.5" fill="none"/>
+  </g>
+  <g opacity="0.8" filter="url(#blurSoft)">
+    <ellipse cx="60" cy="220" rx="70" ry="26" fill="url(#padGrad)" transform="rotate(-15 60 220)"/>
+  </g>
+  <g opacity="0.7" filter="url(#blurMed)">
+    <ellipse cx="920" cy="420" rx="100" ry="36" fill="url(#padGrad)" transform="rotate(-4 920 420)"/>
+  </g>
+
+  <!-- ripples -->
+  <g stroke="#cfe8db" fill="none" opacity="0.18">
+    <ellipse cx="150" cy="500" rx="180" ry="18"/>
+    <ellipse cx="700" cy="540" rx="220" ry="22"/>
+  </g>
+
+  <!-- water lily blooms -->
+  <g class="sway" transform="translate(150,470) scale(1.35)">
+    <ellipse cx="4" cy="8" rx="46" ry="16" fill="#0c2420" opacity="0.35" filter="url(#blurSoft)"/>
+    <g>
+      <ellipse rx="12" ry="30" cy="-16" fill="url(#petalPurpleDeep)" transform="rotate(0)"/>
+      <ellipse rx="12" ry="30" cy="-16" fill="url(#petalPurpleDeep)" transform="rotate(45)"/>
+      <ellipse rx="12" ry="30" cy="-16" fill="url(#petalPurpleDeep)" transform="rotate(90)"/>
+      <ellipse rx="12" ry="30" cy="-16" fill="url(#petalPurpleDeep)" transform="rotate(135)"/>
+      <ellipse rx="12" ry="30" cy="-16" fill="url(#petalPurpleDeep)" transform="rotate(180)"/>
+      <ellipse rx="12" ry="30" cy="-16" fill="url(#petalPurpleDeep)" transform="rotate(225)"/>
+      <ellipse rx="12" ry="30" cy="-16" fill="url(#petalPurpleDeep)" transform="rotate(270)"/>
+      <ellipse rx="12" ry="30" cy="-16" fill="url(#petalPurpleDeep)" transform="rotate(315)"/>
+    </g>
+    <g transform="rotate(22)">
+      <ellipse rx="9" ry="21" cy="-11" fill="url(#petalPurple)" transform="rotate(0)"/>
+      <ellipse rx="9" ry="21" cy="-11" fill="url(#petalPurple)" transform="rotate(60)"/>
+      <ellipse rx="9" ry="21" cy="-11" fill="url(#petalPurple)" transform="rotate(120)"/>
+      <ellipse rx="9" ry="21" cy="-11" fill="url(#petalPurple)" transform="rotate(180)"/>
+      <ellipse rx="9" ry="21" cy="-11" fill="url(#petalPurple)" transform="rotate(240)"/>
+      <ellipse rx="9" ry="21" cy="-11" fill="url(#petalPurple)" transform="rotate(300)"/>
+    </g>
+    <circle r="7" fill="url(#stamenGrad)"/>
+  </g>
+
+  <g class="sway s2" transform="translate(770,150) scale(0.8)">
+    <ellipse cx="3" cy="6" rx="34" ry="12" fill="#0c2420" opacity="0.3" filter="url(#blurSoft)"/>
+    <g>
+      <ellipse rx="10" ry="24" cy="-13" fill="url(#petalPurpleDeep)" transform="rotate(0)"/>
+      <ellipse rx="10" ry="24" cy="-13" fill="url(#petalPurpleDeep)" transform="rotate(51)"/>
+      <ellipse rx="10" ry="24" cy="-13" fill="url(#petalPurpleDeep)" transform="rotate(102)"/>
+      <ellipse rx="10" ry="24" cy="-13" fill="url(#petalPurpleDeep)" transform="rotate(153)"/>
+      <ellipse rx="10" ry="24" cy="-13" fill="url(#petalPurpleDeep)" transform="rotate(204)"/>
+      <ellipse rx="10" ry="24" cy="-13" fill="url(#petalPurpleDeep)" transform="rotate(255)"/>
+      <ellipse rx="10" ry="24" cy="-13" fill="url(#petalPurpleDeep)" transform="rotate(306)"/>
+    </g>
+    <circle r="5.5" fill="url(#stamenGrad)"/>
+  </g>
+
+  <g class="sway s3" transform="translate(680,540) scale(1.05)" opacity="0.95">
+    <ellipse cx="3" cy="7" rx="38" ry="14" fill="#0c2420" opacity="0.3" filter="url(#blurSoft)"/>
+    <g>
+      <ellipse rx="11" ry="26" cy="-14" fill="url(#petalPurple)" transform="rotate(0)"/>
+      <ellipse rx="11" ry="26" cy="-14" fill="url(#petalPurple)" transform="rotate(51)"/>
+      <ellipse rx="11" ry="26" cy="-14" fill="url(#petalPurple)" transform="rotate(102)"/>
+      <ellipse rx="11" ry="26" cy="-14" fill="url(#petalPurple)" transform="rotate(153)"/>
+      <ellipse rx="11" ry="26" cy="-14" fill="url(#petalPurple)" transform="rotate(204)"/>
+      <ellipse rx="11" ry="26" cy="-14" fill="url(#petalPurple)" transform="rotate(255)"/>
+      <ellipse rx="11" ry="26" cy="-14" fill="url(#petalPurple)" transform="rotate(306)"/>
+    </g>
+    <circle r="6" fill="url(#stamenGrad)"/>
+  </g>
+
+  <!-- a closed bud for variety -->
+  <g transform="translate(60,190)">
+    <ellipse rx="8" ry="20" fill="url(#petalPurpleDeep)"/>
+    <ellipse rx="5" ry="13" fill="#6f3f9c"/>
+  </g>
+</svg>
+
+<div class="app">
+  <div class="dial-wrap">
+    <svg class="ticks" viewBox="0 0 200 200" aria-hidden="true">
+      <g id="tickMarks"></g>
+    </svg>
+    <svg class="progress-ring" viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="progress-track" cx="100" cy="100" r="90"></circle>
+      <circle class="progress-fill" id="progressFill" cx="100" cy="100" r="90"
+        stroke-dasharray="565.48" stroke-dashoffset="565.48"></circle>
+    </svg>
+    <div class="readout">
+      <div class="time" id="time" aria-live="off">00:00<span class="ms">.00</span></div>
+      <div class="status" id="status"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button type="button" id="resetBtn" disabled>Reset</button>
+    <button type="button" id="lapBtn" disabled>Lap</button>
+    <button type="button" id="startBtn" class="primary">Start</button>
+  </div>
+
+  <div class="laps" id="laps">
+    <div class="laps-empty" id="lapsEmpty">Lap times will show up here</div>
+    <ol class="laps-list" id="lapsList" reversed></ol>
+  </div>
+</div>
+
+<script>
+(function () {
+  const timeEl = document.getElementById('time');
+  const statusEl = document.getElementById('status');
+  const startBtn = document.getElementById('startBtn');
+  const lapBtn = document.getElementById('lapBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const lapsList = document.getElementById('lapsList');
+  const lapsEmpty = document.getElementById('lapsEmpty');
+  const progressFill = document.getElementById('progressFill');
+  const CIRC = 565.48;
+
+  let running = false;
+  let startedAt = 0;
+  let accumulated = 0;
+  let lastLapTotal = 0;
+  let laps = [];
+  let rafId = null;
+
+  function drawTicks() {
+    const g = document.getElementById('tickMarks');
+    const cx = 100, cy = 100;
+    for (let i = 0; i < 60; i++) {
+      const angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+      const major = i % 5 === 0;
+      const rOuter = 90;
+      const rInner = major ? 80 : 85;
+      const x1 = cx + rOuter * Math.cos(angle);
+      const y1 = cy + rOuter * Math.sin(angle);
+      const x2 = cx + rInner * Math.cos(angle);
+      const y2 = cy + rInner * Math.sin(angle);
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', x1.toFixed(2));
+      line.setAttribute('y1', y1.toFixed(2));
+      line.setAttribute('x2', x2.toFixed(2));
+      line.setAttribute('y2', y2.toFixed(2));
+      line.setAttribute('class', 'tick' + (major ? ' major' : ''));
+      g.appendChild(line);
+    }
+  }
+  drawTicks();
+
+  function format(ms) {
+    const totalCs = Math.floor(ms / 10);
+    const cs = totalCs % 100;
+    const totalSec = Math.floor(totalCs / 100);
+    const sec = totalSec % 60;
+    const min = Math.floor(totalSec / 60);
+    const pad = (n, w) => String(n).padStart(w, '0');
+    return { main: pad(min, 2) + ':' + pad(sec, 2), ms: pad(cs, 2) };
+  }
+
+  function currentElapsed() {
+    return accumulated + (running ? performance.now() - startedAt : 0);
+  }
+
+  function render() {
+    const elapsed = currentElapsed();
+    const f = format(elapsed);
+    timeEl.innerHTML = f.main + '<span class="ms">.' + f.ms + '</span>';
+    const secProgress = (elapsed % 60000) / 60000;
+    progressFill.setAttribute('stroke-dashoffset', String(CIRC * (1 - secProgress)));
+  }
+
+  function tick() {
+    render();
+    if (running) rafId = requestAnimationFrame(tick);
+  }
+
+  function start() {
+    running = true;
+    startedAt = performance.now();
+    statusEl.textContent = 'Running';
+    statusEl.classList.add('running');
+    startBtn.textContent = 'Stop';
+    startBtn.classList.remove('primary');
+    startBtn.classList.add('stop');
+    lapBtn.disabled = false;
+    resetBtn.disabled = true;
+    tick();
+  }
+
+  function stop() {
+    running = false;
+    accumulated += performance.now() - startedAt;
+    cancelAnimationFrame(rafId);
+    statusEl.textContent = 'Paused';
+    statusEl.classList.remove('running');
+    startBtn.textContent = 'Start';
+    startBtn.classList.remove('stop');
+    startBtn.classList.add('primary');
+    lapBtn.disabled = true;
+    resetBtn.disabled = false;
+    render();
+  }
+
+  function reset() {
+    running = false;
+    accumulated = 0;
+    lastLapTotal = 0;
+    laps = [];
+    statusEl.textContent = '';
+    startBtn.textContent = 'Start';
+    startBtn.classList.remove('stop');
+    startBtn.classList.add('primary');
+    lapBtn.disabled = true;
+    resetBtn.disabled = true;
+    lapsList.innerHTML = '';
+    lapsEmpty.style.display = 'block';
+    render();
+  }
+
+  function addLap() {
+    const total = currentElapsed();
+    const split = total - lastLapTotal;
+    lastLapTotal = total;
+    laps.push({ n: laps.length + 1, split, total });
+
+    let bestIdx = 0, worstIdx = 0;
+    if (laps.length > 1) {
+      laps.forEach((l, i) => {
+        if (l.split < laps[bestIdx].split) bestIdx = i;
+        if (l.split > laps[worstIdx].split) worstIdx = i;
+      });
+    }
+
+    lapsEmpty.style.display = 'none';
+    lapsList.innerHTML = '';
+    laps.forEach((l, i) => {
+      const li = document.createElement('li');
+      if (laps.length > 1 && i === bestIdx) li.classList.add('best');
+      if (laps.length > 1 && i === worstIdx) li.classList.add('worst');
+      const fSplit = format(l.split);
+      const fTotal = format(l.total);
+      li.innerHTML =
+        '<span class="n">#' + l.n + '</span>' +
+        '<span class="split">+' + fSplit.main + '.' + fSplit.ms + '</span>' +
+        '<span class="total">' + fTotal.main + '.' + fTotal.ms + '</span>';
+      lapsList.appendChild(li);
+    });
+  }
+
+  startBtn.addEventListener('click', () => running ? stop() : start());
+  lapBtn.addEventListener('click', addLap);
+  resetBtn.addEventListener('click', reset);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); running ? stop() : start(); }
+    if (e.key.toLowerCase() === 'l' && !lapBtn.disabled) addLap();
+    if (e.key.toLowerCase() === 'r' && !resetBtn.disabled) reset();
+  });
+
+  render();
+})();
+</script>
